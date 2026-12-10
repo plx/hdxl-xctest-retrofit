@@ -40,11 +40,12 @@ or no closure.
   and `Issue.record` take a `Comment`, which string literals and string interpolations convert
   to but a `String` value does not. Check that a non-literal message still compiles once
   expanded; this needs a usage test, since expansion tests only compare text.
-- **Source locations.** `sourceLocation:` is forwarded as given. `file:`/`line:` must become a
-  `Testing.SourceLocation` built with an initializer Swift Testing actually provides
-  (`SourceLocation(fileID:filePath:line:column:)` as of Swift 6.x), type-checking with a
-  `StaticString` file and a `UInt` line. A caller-supplied location that is silently dropped is
-  Important: validation helpers rely on it to point failures at their callers.
+- **Source locations.** `sourceLocation:` is forwarded as given. `file:`/`line:` (a `StaticString`
+  and a `UInt`) go through the library's `SourceLocation.__xctRetrofit(file:line:callerFileID:)`,
+  with a missing one filled in from the call site (`XCTAssertionCallSite`). All of this is built
+  in `XCTAssertionContextArguments`; flag expansions that assemble these arguments themselves.
+  A caller-supplied location that is silently dropped is Important: validation helpers rely on
+  it to point failures at their callers.
 - **Parenthesize spliced operands.** User expressions are spliced into operator expressions
   (`lhs == rhs`, `!expr`, `expr != nil`, `abs(lhs - rhs) <= accuracy`). Every spliced operand
   must be wrapped via `conditionallyWrappedInParentheses(shouldWrap:)`. Otherwise

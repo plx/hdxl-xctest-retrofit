@@ -98,7 +98,7 @@ extension XCTBinaryAssertionMacroProtocol {
     return (
       node.arguments[node.arguments.startIndex].expression,
       node.arguments[node.arguments.index(after: node.arguments.startIndex)].expression,
-      try extractContextArguments(of: node)
+      try extractContextArguments(of: node, in: context)
     )
   }
 

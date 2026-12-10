@@ -12,7 +12,7 @@ public enum XCTFailMacro: XCTAssertionMacroProtocol {
     in context: some MacroExpansionContext
   ) throws -> ExprSyntax {
     try verifyStandardProperties(of: node)
-    let contextArguments = try extractContextArguments(of: node)
+    let contextArguments = try extractContextArguments(of: node, in: context)
     
     return try FunctionCallExprSyntax(
       leadingTrivia: node.leadingTrivia,

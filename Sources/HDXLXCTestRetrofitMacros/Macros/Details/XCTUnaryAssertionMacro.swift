@@ -32,7 +32,7 @@ extension XCTUnaryAssertionMacroProtocol {
     precondition(node.arguments.count >= mandatoryArgumentCount)
     return (
       node.arguments[node.arguments.startIndex].expression,
-      try extractContextArguments(of: node)
+      try extractContextArguments(of: node, in: context)
     )
   }
   

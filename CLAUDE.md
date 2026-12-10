@@ -21,10 +21,11 @@ During development you typically want to run `just check`, which builds the pack
 
 1. **Macro Declarations** (`Sources/HDXLXCTestRetrofit/`): Public API exposing XCTest-style macros that users import
    - this is the primary surface area for users of this package
-   - *only* contains declarations (no implementation—this declaration/implementation split is inherent to Swift macros)
+   - contains the macro declarations (their implementations live in the macro target—this declaration/implementation split is inherent to Swift macros), plus a minimal runtime helper the expansions call
    - contains two parallel sets of macro declarations: 
        - `RetrofitMacros.swift`: Primary declarations exactly matching original `XCTest` assertion signatures (e.g. taking `file` and `line` parameters for attribution)
        - `RetrofitMacrosWithSourceLocation.swift`: Additional, analogous declarations, but replacing `file` and `line` parameters with `sourceLocation`
+       - `SourceLocation+XCTRetrofit.swift`: `SourceLocation.__xctRetrofit(file:line:callerFileID:)`, which expansions call to turn explicit `file:`/`line:` arguments into a `SourceLocation` (public only so client modules can call it; hidden from docs)
 2. **Macro Implementations** (`Sources/HDXLXCTestRetrofitMacros/`): The actual macro expansion logic
    - `Macros/Concrete/`: Individual macro implementations for each XCTest assertion
    - `Macros/Details/`: Supporting protocols and types for macro expansion
@@ -97,12 +98,13 @@ During development you typically want to run `just check`, which builds the pack
 ### Testing Patterns
 - Always test both success and failure paths
 - Use `withKnownIssue` for expected failures in test suites
-- For macros that return values (like `XCTAssertNoThrow`), ensure tests verify the return value
+- For macros that return values (like `XCTAssertThrowsError` and `XCTUnwrap`), ensure tests verify the return value
+- Expansion tests only compare text, so any new expansion shape (e.g. explicit `file:`/`line:`, a non-literal message) also needs a usage test that compiles and runs it
 - Test with various expression types: simple function calls, closures, complex expressions
 
 ### Following Existing Patterns
 - Study similar macros before implementing (e.g., `XCTAssertThrowsError` for `XCTAssertNoThrow`)
-- Use `XCTAssertionContextArguments` for consistent source location handling
+- Use `XCTAssertionContextArguments` (via `LabeledExprListSyntax(leadingArguments:contextArguments:)`) for consistent message and source location handling: it wraps non-literal messages so they convert to `Comment`, and builds the `sourceLocation:` argument from `sourceLocation:` or `file:`/`line:`
 - Follow the established pattern for `LabeledExprListSyntax` construction
 - Ensure proper use of `conditionallyWrappedInParentheses` for complex expressions
 

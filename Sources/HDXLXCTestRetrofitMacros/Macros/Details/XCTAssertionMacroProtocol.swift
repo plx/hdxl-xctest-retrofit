@@ -71,12 +71,14 @@ extension XCTAssertionMacroProtocol {
   }
 
   package static func extractContextArguments(
-    of node: some FreestandingMacroExpansionSyntax
+    of node: some FreestandingMacroExpansionSyntax,
+    in context: some MacroExpansionContext
   ) throws -> XCTAssertionContextArguments {
     guard
       let contextArguments = XCTAssertionContextArguments(
         labeledExprListSyntax: node.arguments,
-        mandatoryArgumentCount: mandatoryArgumentCount
+        mandatoryArgumentCount: mandatoryArgumentCount,
+        callSite: XCTAssertionCallSite(of: node, in: context)
       )
     else {
       throw XCTAssertionMacroError.unableToExtractContextArguments(String(reflecting: self))

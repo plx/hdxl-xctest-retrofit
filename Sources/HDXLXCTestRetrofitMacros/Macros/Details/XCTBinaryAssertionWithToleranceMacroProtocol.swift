@@ -112,7 +112,7 @@ extension XCTBinaryAssertionWithToleranceMacroProtocol {
         node.arguments.startIndex,
         offsetBy: 2
       )].expression,
-      try extractContextArguments(of: node)
+      try extractContextArguments(of: node, in: context)
     )
   }
 

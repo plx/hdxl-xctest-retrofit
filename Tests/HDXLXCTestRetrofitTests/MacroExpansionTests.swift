@@ -10,6 +10,8 @@ import HDXLXCTestRetrofitMacros
 
 private func allTestMacros() -> [String: XCTAssertionMacroProtocol.Type] {
   [
+    "XCTFail": XCTFailMacro.self,
+    "XCTUnwrap": XCTUnwrapMacro.self,
     "XCTAssert": XCTAssertMacro.self,
     "XCTAssertTrue": XCTAssertTrueMacro.self,
     "XCTAssertFalse": XCTAssertFalseMacro.self,
@@ -68,7 +70,81 @@ func testXCTAssertExpansion() throws {
       """,
       expandedSource:
       """
-      #expect(Bool((true)), "boo!", sourceLocation: SourceLocation(file: file, line: line))
+      #expect(Bool((true)), "boo!", sourceLocation: Testing.SourceLocation.__xctRetrofit(file: file, line: line, callerFileID: "TestModule/test.swift"))
+      """,
+      macros: testMacros
+    )
+
+    assertTrimmedMacroExpansion(
+      """
+      #XCTAssert(true, message)
+      """,
+      expandedSource:
+      """
+      #expect(Bool((true)), "\\(message)")
+      """,
+      macros: testMacros
+    )
+#endif
+  }
+
+  func testXCTUnwrapExpansion() throws {
+#if canImport(HDXLXCTestRetrofitMacros)
+    assertTrimmedMacroExpansion(
+      """
+      #XCTUnwrap(value, describe(value), line: line)
+      """,
+      expandedSource:
+      """
+      #require((value), "\\(describe(value))", sourceLocation: Testing.SourceLocation.__xctRetrofit(file: "test.swift", line: line, callerFileID: "TestModule/test.swift"))
+      """,
+      macros: testMacros
+    )
+#endif
+  }
+
+  func testXCTFailExpansion() throws {
+#if canImport(HDXLXCTestRetrofitMacros)
+    assertTrimmedMacroExpansion(
+      """
+      #XCTFail()
+      """,
+      expandedSource:
+      """
+      Issue.record()
+      """,
+      macros: testMacros
+    )
+
+    assertTrimmedMacroExpansion(
+      """
+      #XCTFail("boo!")
+      """,
+      expandedSource:
+      """
+      Issue.record("boo!")
+      """,
+      macros: testMacros
+    )
+
+    assertTrimmedMacroExpansion(
+      """
+      #XCTFail(message, file: file, line: line)
+      """,
+      expandedSource:
+      """
+      Issue.record("\\(message)", sourceLocation: Testing.SourceLocation.__xctRetrofit(file: file, line: line, callerFileID: "TestModule/test.swift"))
+      """,
+      macros: testMacros
+    )
+
+    assertTrimmedMacroExpansion(
+      """
+      #XCTFail("boo!", sourceLocation: location)
+      """,
+      expandedSource:
+      """
+      Issue.record("boo!", sourceLocation: location)
       """,
       macros: testMacros
     )
@@ -105,7 +181,65 @@ func testXCTAssertExpansion() throws {
       """,
       expandedSource:
       """
-      #expect((a) == (b), "boo!", sourceLocation: SourceLocation(file: file, line: line))
+      #expect((a) == (b), "boo!", sourceLocation: Testing.SourceLocation.__xctRetrofit(file: file, line: line, callerFileID: "TestModule/test.swift"))
+      """,
+      macros: testMacros
+    )
+
+    // A missing `file:` or `line:` comes from the call site, like XCTest's defaults.
+    assertTrimmedMacroExpansion(
+      """
+      #XCTAssertEqual(a, b, file: file)
+      """,
+      expandedSource:
+      """
+      #expect((a) == (b), sourceLocation: Testing.SourceLocation.__xctRetrofit(file: file, line: 1, callerFileID: "TestModule/test.swift"))
+      """,
+      macros: testMacros
+    )
+
+    assertTrimmedMacroExpansion(
+      """
+      #XCTAssertEqual(a, b, line: line)
+      """,
+      expandedSource:
+      """
+      #expect((a) == (b), sourceLocation: Testing.SourceLocation.__xctRetrofit(file: "test.swift", line: line, callerFileID: "TestModule/test.swift"))
+      """,
+      macros: testMacros
+    )
+
+    // A `sourceLocation:` argument is forwarded unchanged.
+    assertTrimmedMacroExpansion(
+      """
+      #XCTAssertEqual(a, b, "boo!", sourceLocation: location)
+      """,
+      expandedSource:
+      """
+      #expect((a) == (b), "boo!", sourceLocation: location)
+      """,
+      macros: testMacros
+    )
+
+    // Only string literals convert to `Comment`, so other messages are interpolated.
+    assertTrimmedMacroExpansion(
+      """
+      #XCTAssertEqual(a, b, message)
+      """,
+      expandedSource:
+      """
+      #expect((a) == (b), "\\(message)")
+      """,
+      macros: testMacros
+    )
+
+    assertTrimmedMacroExpansion(
+      """
+      #XCTAssertEqual(a, b, "value: \\(a)")
+      """,
+      expandedSource:
+      """
+      #expect((a) == (b), "value: \\(a)")
       """,
       macros: testMacros
     )
@@ -122,32 +256,51 @@ func testXCTAssertExpansion() throws {
       """
       {
         do {
-          let _ =  try (nonThrowingFunction())
-        } catch let error {
-          Issue.record("Unexpected error thrown: \\(error)")
+          _ = try (nonThrowingFunction())
+        } catch let __macro_local_5errorfMu_ {
+          Issue.record("Unexpected error thrown: \\(__macro_local_5errorfMu_)")
         }
       }()
       """,
       macros: testMacros
     )
-    
+
+    // The caller's own `try` is kept, and no second `try` is added in front of it.
     assertTrimmedMacroExpansion(
       """
-      #XCTAssertNoThrow(nonThrowingFunction(), "Should not throw")
+      #XCTAssertNoThrow(try throwingFunction())
       """,
       expandedSource:
       """
       {
         do {
-          let _ =  try (nonThrowingFunction())
-        } catch let error {
-          Issue.record("Unexpected error thrown: \\(error) - \\("Should not throw")")
+          _ = try throwingFunction()
+        } catch let __macro_local_5errorfMu_ {
+          Issue.record("Unexpected error thrown: \\(__macro_local_5errorfMu_)")
         }
       }()
       """,
       macros: testMacros
     )
-    
+
+    // The caught error has a unique name, so a message can mention the caller's own `error`.
+    assertTrimmedMacroExpansion(
+      """
+      #XCTAssertNoThrow(nonThrowingFunction(), "context: \\(error)")
+      """,
+      expandedSource:
+      """
+      {
+        do {
+          _ = try (nonThrowingFunction())
+        } catch let __macro_local_5errorfMu_ {
+          Issue.record("Unexpected error thrown: \\(__macro_local_5errorfMu_) - \\("context: \\(error)")")
+        }
+      }()
+      """,
+      macros: testMacros
+    )
+
     assertTrimmedMacroExpansion(
       """
       #XCTAssertNoThrow(nonThrowingFunction(), "Should not throw", file: file, line: line)
@@ -156,9 +309,26 @@ func testXCTAssertExpansion() throws {
       """
       {
         do {
-          let _ =  try (nonThrowingFunction())
-        } catch let error {
-          Issue.record("Unexpected error thrown: \\(error) - \\("Should not throw")")
+          _ = try (nonThrowingFunction())
+        } catch let __macro_local_5errorfMu_ {
+          Issue.record("Unexpected error thrown: \\(__macro_local_5errorfMu_) - \\("Should not throw")", sourceLocation: Testing.SourceLocation.__xctRetrofit(file: file, line: line, callerFileID: "TestModule/test.swift"))
+        }
+      }()
+      """,
+      macros: testMacros
+    )
+
+    assertTrimmedMacroExpansion(
+      """
+      #XCTAssertNoThrow(try throwingFunction(), message, sourceLocation: location)
+      """,
+      expandedSource:
+      """
+      {
+        do {
+          _ = try throwingFunction()
+        } catch let __macro_local_5errorfMu_ {
+          Issue.record("Unexpected error thrown: \\(__macro_local_5errorfMu_) - \\(message)", sourceLocation: location)
         }
       }()
       """,
@@ -210,7 +380,7 @@ func testXCTAssertExpansion() throws {
       expandedSource:
       """
       {
-        let __macro_local_11thrownErrorfMu_ = #expect(throws: (any Error).self, "Expected to throw", sourceLocation: SourceLocation(file: file, line: line)) {
+        let __macro_local_11thrownErrorfMu_ = #expect(throws: (any Error).self, "Expected to throw", sourceLocation: Testing.SourceLocation.__xctRetrofit(file: file, line: line, callerFileID: "TestModule/test.swift")) {
             (try throwingFunction())
         }
 
@@ -220,6 +390,23 @@ func testXCTAssertExpansion() throws {
       macros: testMacros
     )
     
+    assertTrimmedMacroExpansion(
+      """
+      #XCTAssertThrowsError(try throwingFunction(), message)
+      """,
+      expandedSource:
+      """
+      {
+        let __macro_local_11thrownErrorfMu_ = #expect(throws: (any Error).self, "\\(message)") {
+            (try throwingFunction())
+        }
+
+        return __macro_local_11thrownErrorfMu_
+      }()
+      """,
+      macros: testMacros
+    )
+
     assertTrimmedMacroExpansion(
       """
       #XCTAssertThrowsError(try throwingFunction()) { error in

@@ -5,103 +5,58 @@ import SwiftSyntaxMacros
 
 extension LabeledExprListSyntax {
 
+  /// Arguments for a Swift Testing call: `leadingArguments`, then the message (as a comment,
+  /// unless `includeMessage` is `false`), then `sourceLocation:` if the caller supplied one.
   init(
-    contextArguments: XCTAssertionContextArguments
+    leadingArguments: [LabeledExprSyntax],
+    contextArguments: XCTAssertionContextArguments,
+    includeMessage: Bool = true
   ) {
     self = LabeledExprListSyntax {
-      if let messageExpression = contextArguments.messageExpression {
-        LabeledExprSyntax(expression: messageExpression)
+      for leadingArgument in leadingArguments {
+        leadingArgument
       }
-      if let sourceLocationExpression = contextArguments.sourceLocationExpression {
+      if includeMessage, let commentExpression = contextArguments.commentExpression {
+        LabeledExprSyntax(expression: commentExpression)
+      }
+      if let sourceLocationExpression = contextArguments.sourceLocationArgumentExpression {
         LabeledExprSyntax(
           label: "sourceLocation",
           expression: sourceLocationExpression
         )
-      } else if let fileExpression = contextArguments.fileExpression, let lineExpression = contextArguments.lineExpression {
-        LabeledExprSyntax(
-          label: "sourceLocation",
-          expression: "SourceLocation(file: \(fileExpression), line: \(lineExpression))" as ExprSyntax
-        )
-      } else if let fileExpression = contextArguments.fileExpression {
-        LabeledExprSyntax(
-          label: "sourceLocation",
-          expression: "SourceLocation(file: \(fileExpression))" as ExprSyntax
-        )
-      } else if let lineExpression = contextArguments.lineExpression {
-        LabeledExprSyntax(
-          label: "sourceLocation",
-          expression: "SourceLocation(line: \(lineExpression))" as ExprSyntax
-        )
       }
     }
+  }
+
+  init(
+    contextArguments: XCTAssertionContextArguments
+  ) {
+    self.init(
+      leadingArguments: [],
+      contextArguments: contextArguments
+    )
   }
 
   init(
     assertionExpression: ExprSyntax,
     contextArguments: XCTAssertionContextArguments
   ) {
-    self = LabeledExprListSyntax {
-      LabeledExprSyntax(expression: assertionExpression)
-      if let messageExpression = contextArguments.messageExpression {
-        LabeledExprSyntax(expression: messageExpression)
-      }
-      if let sourceLocationExpression = contextArguments.sourceLocationExpression {
-        LabeledExprSyntax(
-          label: "sourceLocation",
-          expression: sourceLocationExpression
-        )
-      } else if let fileExpression = contextArguments.fileExpression, let lineExpression = contextArguments.lineExpression {
-        LabeledExprSyntax(
-          label: "sourceLocation",
-          expression: "SourceLocation(file: \(fileExpression), line: \(lineExpression))" as ExprSyntax
-        )
-      } else if let fileExpression = contextArguments.fileExpression {
-        LabeledExprSyntax(
-          label: "sourceLocation",
-          expression: "SourceLocation(file: \(fileExpression))" as ExprSyntax
-        )
-      } else if let lineExpression = contextArguments.lineExpression {
-        LabeledExprSyntax(
-          label: "sourceLocation",
-          expression: "SourceLocation(line: \(lineExpression))" as ExprSyntax
-        )
-      }
-    }
-
+    self.init(
+      leadingArguments: [LabeledExprSyntax(expression: assertionExpression)],
+      contextArguments: contextArguments
+    )
   }
 
   init(
     initialArgument: LabeledExprSyntax,
-    contextArguments: XCTAssertionContextArguments
+    contextArguments: XCTAssertionContextArguments,
+    includeMessage: Bool = true
   ) {
-    self = LabeledExprListSyntax {
-      initialArgument
-      
-      if let messageExpression = contextArguments.messageExpression {
-        LabeledExprSyntax(expression: messageExpression)
-      }
-      if let sourceLocationExpression = contextArguments.sourceLocationExpression {
-        LabeledExprSyntax(
-          label: "sourceLocation",
-          expression: sourceLocationExpression
-        )
-      } else if let fileExpression = contextArguments.fileExpression, let lineExpression = contextArguments.lineExpression {
-        LabeledExprSyntax(
-          label: "sourceLocation",
-          expression: "SourceLocation(file: \(fileExpression), line: \(lineExpression))" as ExprSyntax
-        )
-      } else if let fileExpression = contextArguments.fileExpression {
-        LabeledExprSyntax(
-          label: "sourceLocation",
-          expression: "SourceLocation(file: \(fileExpression))" as ExprSyntax
-        )
-      } else if let lineExpression = contextArguments.lineExpression {
-        LabeledExprSyntax(
-          label: "sourceLocation",
-          expression: "SourceLocation(line: \(lineExpression))" as ExprSyntax
-        )
-      }
-    }
+    self.init(
+      leadingArguments: [initialArgument],
+      contextArguments: contextArguments,
+      includeMessage: includeMessage
+    )
   }
 
 }
