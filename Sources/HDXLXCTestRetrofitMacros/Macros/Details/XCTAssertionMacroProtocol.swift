@@ -27,19 +27,18 @@ extension XCTAssertionMacroProtocol {
   public static var rewrittenInvocationName: String { "expect"}
   
   public static func expectedInvocationFunctionName() throws -> String {
-    var macroName = String(describing: self)
+    // `XCTAssertEqualMacro` -> `XCTAssertEqual`; standard-library only, so the
+    // plugin doesn't need Foundation (which isn't implicitly visible off Apple platforms).
+    let typeName = String(describing: self)
+    let prefix = "XCT"
+    let suffix = "Macro"
     guard
-      macroName.hasPrefix("XCT"),
-      macroName.hasSuffix("Macro"),
-      let hdxlRange = macroName.range(of: "XCT"),
-      let macroRange = macroName.range(of: "Macro", options: .backwards)
+      typeName.hasPrefix(prefix),
+      typeName.hasSuffix(suffix)
     else {
       throw XCTAssertionMacroError.unableToInferXCTAssertionName(String(reflecting: self))
     }
-    // back-to-front
-    macroName.removeSubrange(macroRange)
-    macroName.removeSubrange(hdxlRange)
-    return "XCT" + macroName
+    return String(typeName.dropLast(suffix.count))
   }
   
 }
