@@ -433,18 +433,16 @@ public macro XCTAssertThrowsError<T>(
 )
 
 
-/// Emulation of `XCTAssertNoThrow`
+/// Emulation of `XCTAssertNoThrow`, but accepting a `Testing.SourceLocation` parameter instead of a `file` and `line` pair.
 ///
 /// - Parameters:
 ///   - expression: An expression that can throw an error.
 ///   - message: An optional description of the failure. (default: "")
 ///   - sourceLocation: The source location where the failure occurred.
 ///
-/// - Returns: The value returned by the expression if it doesn't throw.
-///
-/// Asserts that an expression does not throw an error. The test passes if the
-/// expression completes without throwing. If an error is thrown, the test fails
-/// and the error is re-thrown.
+/// Asserts that an expression does not throw an error. The assertion passes if the
+/// expression completes without throwing; its value is discarded. If an error is thrown,
+/// an issue describing the error is recorded and the test continues, as with XCTest.
 @freestanding(expression)
 public macro XCTAssertNoThrow<T>(
   _ expression: @autoclosure () throws -> T,

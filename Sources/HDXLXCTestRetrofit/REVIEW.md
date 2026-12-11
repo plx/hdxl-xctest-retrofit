@@ -1,9 +1,14 @@
 # Review instructions: public macro declarations and DocC
 
 These checks add to the root `REVIEW.md` for changes under `Sources/HDXLXCTestRetrofit/`: the
-two declaration files (`RetrofitMacros.swift`, `RetrofitMacrosWithSourceLocation.swift`) and the
-DocC catalog (`HDXLXCTestRetrofit.docc/`). This target is the package's entire public surface:
-everything here is what users type and read.
+two declaration files (`RetrofitMacros.swift`, `RetrofitMacrosWithSourceLocation.swift`), the
+runtime helper the expansions call (`SourceLocation+XCTRetrofit.swift`), and the DocC catalog
+(`HDXLXCTestRetrofit.docc/`). This target is the package's entire public surface: everything here
+is what users type and read.
+
+The runtime helper is public only because expansions are compiled in client modules. Keep it
+underscored and hidden from documentation, and keep it free of preconditions or traps: it runs
+inside users' tests, and `SourceLocation` itself traps on a line below 1.
 
 ## Severity here
 

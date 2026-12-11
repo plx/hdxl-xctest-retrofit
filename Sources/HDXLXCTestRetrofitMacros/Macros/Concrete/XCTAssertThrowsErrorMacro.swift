@@ -12,7 +12,7 @@ public enum XCTAssertThrowsErrorMacro: XCTAssertionMacroProtocol {
     in context: some MacroExpansionContext
   ) throws -> ExprSyntax {
     try verifyStandardProperties(of: node)
-    let contextArguments = try extractContextArguments(of: node)
+    let contextArguments = try extractContextArguments(of: node, in: context)
     
     guard let expression = node.arguments.first?.expression else {
       throw XCTAssertionMacroError.unableToExtractContextArguments(String(reflecting: self))

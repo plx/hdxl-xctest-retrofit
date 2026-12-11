@@ -4,72 +4,58 @@ import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
 public enum XCTAssertNoThrowMacro: XCTAssertionMacroProtocol {
-  
+
   public static let mandatoryArgumentCount: Int = 1
-  
+
   public static func expansion(
     of node: some FreestandingMacroExpansionSyntax,
     in context: some MacroExpansionContext
   ) throws -> ExprSyntax {
     try verifyStandardProperties(of: node)
-    let contextArguments = try extractContextArguments(of: node)
-    
+    let contextArguments = try extractContextArguments(of: node, in: context)
+
     guard let expression = node.arguments.first?.expression else {
       throw XCTAssertionMacroError.unableToExtractContextArguments(String(reflecting: self))
     }
-    
-    // Build the arguments for Issue.record
-    let issueRecordArgs: LabeledExprListSyntax
-    if let messageExpression = contextArguments.messageExpression,
-       let sourceLocationExpression = contextArguments.sourceLocationExpression {
-      // With custom message and source location
-      issueRecordArgs = LabeledExprListSyntax {
-        LabeledExprSyntax(
-          expression: ExprSyntax("\"Unexpected error thrown: \\(error) - \\(\(messageExpression))\"")
-        )
-        LabeledExprSyntax(
-          label: "sourceLocation",
-          expression: sourceLocationExpression
-        )
-      }
-    } else if let messageExpression = contextArguments.messageExpression {
-      // With custom message but no explicit source location
-      issueRecordArgs = LabeledExprListSyntax {
-        LabeledExprSyntax(
-          expression: ExprSyntax("\"Unexpected error thrown: \\(error) - \\(\(messageExpression))\"")
-        )
-      }
-    } else if let sourceLocationExpression = contextArguments.sourceLocationExpression {
-      // No custom message but explicit source location
-      issueRecordArgs = LabeledExprListSyntax {
-        LabeledExprSyntax(
-          expression: ExprSyntax(stringLiteral: "\"Unexpected error thrown: \\(error)\"")
-        )
-        LabeledExprSyntax(
-          label: "sourceLocation",
-          expression: sourceLocationExpression
-        )
-      }
+
+    // A unique name, so a message that mentions the caller's own `error` still means theirs.
+    let caughtError = context.makeUniqueName("error")
+
+    // The message is interpolated into the issue's comment, so any `String` expression works.
+    let issueComment: ExprSyntax
+    if let messageExpression = contextArguments.messageExpression {
+      issueComment = "\"Unexpected error thrown: \\(\(caughtError)) - \\(\(messageExpression.trimmed))\""
     } else {
-      // Default: no custom message, no explicit source location
-      issueRecordArgs = LabeledExprListSyntax {
-        LabeledExprSyntax(
-          expression: ExprSyntax(stringLiteral: "\"Unexpected error thrown: \\(error)\"")
-        )
-      }
+      issueComment = "\"Unexpected error thrown: \\(\(caughtError))\""
     }
-    
-    // Build the do-catch block that returns the value or records an issue
+
+    let issueRecordArguments = LabeledExprListSyntax(
+      initialArgument: LabeledExprSyntax(expression: issueComment),
+      contextArguments: contextArguments,
+      includeMessage: false
+    )
+
+    // XCTest callers write `#XCTAssertNoThrow(try foo())`; adding a second `try` in front of
+    // theirs would warn "no calls to throwing functions occur within 'try' expression".
+    let evaluation: ExprSyntax
+    if let tryExpression = expression.as(TryExprSyntax.self),
+       tryExpression.questionOrExclamationMark == nil {
+      evaluation = expression.trimmed
+    } else {
+      evaluation = "try \(expression.conditionallyWrappedInParentheses(shouldWrap: true))"
+    }
+
+    // Evaluate the expression, recording an issue (and carrying on) if it throws.
     return
       """
       {
         do {
-          let _ =  try \(expression.conditionallyWrappedInParentheses(shouldWrap: true))
-        } catch let error {
-          Issue.record(\(issueRecordArgs))
+          _ = \(evaluation)
+        } catch let \(caughtError) {
+          Issue.record(\(issueRecordArguments))
         }
       }()
       """
   }
-  
+
 }
